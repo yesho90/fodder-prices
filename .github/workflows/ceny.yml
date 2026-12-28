@@ -1,0 +1,50 @@
+name: Ceny fut.gg
+
+on:
+  schedule:
+    - cron: '3-59/10 * * * *' # co 10 minut (GitHub może uruchomić zadanie z opóźnieniem)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ceny
+  cancel-in-progress: false
+
+jobs:
+  zbierz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pobierz zapisane dane
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git clone --quiet --depth 1 --branch data "https://github.com/${GITHUB_REPOSITORY}.git" data
+            rm -rf data/.git
+          fi
+      - name: Zapisz zmiany cen
+        run: node collect.mjs data
+      - name: Wyślij dane
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          # gałąź „data” ma zawsze jeden commit, żeby repozytorium nie rosło
+          cd data
+          git init --quiet -b data
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit --quiet -m "Ceny $(date -u +'%F %H:%M') UTC"
+          git push --quiet --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+      - name: Podtrzymaj harmonogram
+        run: |
+          # GitHub wyłącza harmonogram po 60 dniach bez zmian w repozytorium
+          age=$(( ($(date +%s) - $(git log -1 --format=%ct)) / 86400 ))
+          if [ "$age" -ge 40 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --quiet --allow-empty -m "Podtrzymanie harmonogramu"
+            git push --quiet
+          fi
