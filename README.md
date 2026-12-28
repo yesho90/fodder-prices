@@ -1,10 +1,10 @@
-# fodder-ceny
+# fodder-prices
 
-Historia cen kart EA FC 27 Ultimate Team (PC) dla dodatku Fodder.
+Price history of EA FC 27 Ultimate Team cards (PC) for the Fodder browser extension.
 
-Zadanie GitHub Actions co ok. 10 minut odczytuje otwarty plik cen z [fut.gg](https://www.fut.gg) i zapisuje same zmiany w gałęzi [`data`](../../tree/data). Dane sprzed ponad 31 dni są usuwane.
+A GitHub Actions job reads the public price file from [fut.gg](https://www.fut.gg) about every 10 minutes and records only the changes in the [`data`](../../tree/data) branch. Data older than about 31 days is removed.
 
-- `collect.mjs` – skrypt zbierający ceny (opis formatu na początku pliku)
-- `.github/workflows/ceny.yml` – harmonogram
+- `collect.mjs` – the collecting script (the data format is described at the top of the file)
+- `.github/workflows/prices.yml` – the schedule
 
-Źródło cen: fut.gg. Projekt prywatny, niepowiązany z fut.gg ani EA.
+Price source: fut.gg. A private project, not affiliated with fut.gg or EA.
