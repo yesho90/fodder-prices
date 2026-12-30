@@ -19,11 +19,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Download recorded data
+        env:
+          TOKEN: ${{ github.token }}
         run: |
-          if git ls-remote --exit-code --heads origin data >/dev/null; then
-            git clone --quiet --depth 1 --branch data "https://github.com/${GITHUB_REPOSITORY}.git" data
-            rm -rf data/.git
-          fi
+          # GitHub sometimes refuses a single request, so try a few times. Only a confirmed missing branch (exit code 2)
+          # means an empty start: after any other error the job must stop, or it would overwrite the recorded history.
+          download() {
+            local rc=0
+            git ls-remote --exit-code --heads origin data >/dev/null || rc=$?
+            if [ "$rc" -eq 2 ]; then echo "No data yet"; return 0; fi
+            if [ "$rc" -ne 0 ]; then return 1; fi
+            rm -rf data
+            git clone --quiet --depth 1 --branch data "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data && rm -rf data/.git
+          }
+          for pause in 5 15 30; do
+            if download; then exit 0; fi
+            echo "Download failed, next try in ${pause} s"; sleep "$pause"
+          done
+          download
       - name: Record price changes
         run: node collect.mjs data
       - name: Publish data
@@ -37,7 +50,12 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit --quiet -m "Prices $(date -u +'%F %H:%M') UTC"
-          git push --quiet --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+          publish() { git push --quiet --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data; }
+          for pause in 5 15 30; do
+            if publish; then exit 0; fi
+            echo "Publishing failed, next try in ${pause} s"; sleep "$pause"
+          done
+          publish
       - name: Keep the schedule alive
         run: |
           # GitHub disables schedules after 60 days without repository activity
